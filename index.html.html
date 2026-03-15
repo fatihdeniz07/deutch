@@ -1,0 +1,690 @@
+<!DOCTYPE html>
+<html lang="tr">
+<head>
+<meta charset="UTF-8"/>
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no"/>
+<meta name="apple-mobile-web-app-capable" content="yes"/>
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent"/>
+<meta name="apple-mobile-web-app-title" content="Deutsch Lernen"/>
+<title>Deutsch Lernen 🇩🇪</title>
+<link href="https://fonts.googleapis.com/css2?family=Fredoka+One&family=Nunito:wght@400;600;700;800;900&display=swap" rel="stylesheet"/>
+<style>
+  *, *::before, *::after { box-sizing: border-box; margin: 0; padding: 0; }
+  html, body { height: 100%; background: #0a0a12; -webkit-text-size-adjust: 100%; }
+  input { font-family: 'Nunito', sans-serif; }
+  button { -webkit-tap-highlight-color: transparent; font-family: 'Nunito', sans-serif; }
+  @keyframes popIn { from{opacity:0;transform:scale(0.85) translateY(20px)}to{opacity:1;transform:scale(1) translateY(0)} }
+  @keyframes float { 0%,100%{transform:translateY(0)}50%{transform:translateY(-10px)} }
+  @keyframes floatBig { 0%,100%{transform:translateY(0) rotate(-2deg)}50%{transform:translateY(-16px) rotate(2deg)} }
+  @keyframes shimmer { 0%{background-position:200% 50%}100%{background-position:-200% 50%} }
+  @keyframes shake { 0%,100%{transform:translateX(0)}25%{transform:translateX(-8px)}75%{transform:translateX(8px)} }
+  @keyframes bounce { 0%,100%{transform:translateY(0) scale(1)}50%{transform:translateY(-18px) scale(1.1)} }
+  @keyframes spin { to{transform:rotate(360deg)} }
+  @keyframes fadeSlide { from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:translateY(0)} }
+  @keyframes confetti { 0%{opacity:1;transform:translate(0,0) rotate(0deg) scale(1)}100%{opacity:0;transform:translate(var(--tx),var(--ty)) rotate(720deg) scale(0)} }
+  @keyframes pulse { 0%,100%{transform:scale(1)}50%{transform:scale(1.05)} }
+  ::-webkit-scrollbar { width: 4px; }
+  ::-webkit-scrollbar-track { background: transparent; }
+  ::-webkit-scrollbar-thumb { background: #333; border-radius: 4px; }
+</style>
+</head>
+<body>
+<div id="root"></div>
+<script src="https://unpkg.com/react@18/umd/react.production.min.js"></script>
+<script src="https://unpkg.com/react-dom@18/umd/react-dom.production.min.js"></script>
+<script src="https://unpkg.com/@babel/standalone/babel.min.js"></script>
+<script type="text/babel">
+const { useState, useEffect, useCallback, useRef, useMemo } = React;
+
+// ── DATA ──────────────────────────────────────────────────────────────────────
+const CATEGORIES = {
+  hayvanlar: { label: "🐾 Hayvanlar", color: "#f59e0b" },
+  yiyecek:   { label: "🍎 Yiyecek & İçecek", color: "#ef4444" },
+  ev:        { label: "🏠 Ev & Eşyalar", color: "#10b981" },
+  aile:      { label: "👨‍👩‍👧 Aile & İnsanlar", color: "#8b5cf6" },
+  dogа:      { label: "🌿 Doğa", color: "#22c55e" },
+  sehir:     { label: "🏙️ Şehir & Ulaşım", color: "#06b6d4" },
+  okul:      { label: "📚 Okul & İş", color: "#3b82f6" },
+  vucüt:     { label: "💪 Vücut & Sağlık", color: "#ec4899" },
+  renkler:   { label: "🎨 Renkler & Sayılar", color: "#a78bfa" },
+  fiiller:   { label: "⚡ Temel Fiiller", color: "#fb923c" },
+};
+
+const WORDS = [
+  // Hayvanlar
+  { de:"der Hund", tr:"köpek", emoji:"🐕", scene:"🐕🦴🏡", tip:"Hund = Hound (av köpeği)!", cat:"hayvanlar" },
+  { de:"die Katze", tr:"kedi", emoji:"🐈", scene:"🐈🧶🌙", tip:"Katze'nin 'K'sı kedi gibi!", cat:"hayvanlar" },
+  { de:"der Vogel", tr:"kuş", emoji:"🐦", scene:"🐦🌳🎵", tip:"Vogel = uçan (İng. fly = fliegen)!", cat:"hayvanlar" },
+  { de:"das Pferd", tr:"at", emoji:"🐴", scene:"🐴🌾🏇", tip:"Pferd'i fert gibi söyle!", cat:"hayvanlar" },
+  { de:"die Kuh", tr:"inek", emoji:"🐄", scene:"🐄🌿🥛", tip:"Kuh = Cow, neredeyse aynı!", cat:"hayvanlar" },
+  { de:"das Schwein", tr:"domuz", emoji:"🐷", scene:"🐷🌾🏠", tip:"Schwein'ı 'şvayn' oku!", cat:"hayvanlar" },
+  { de:"der Fisch", tr:"balık", emoji:"🐟", scene:"🐟💧🎣", tip:"Fish → Fisch, tek harf fark!", cat:"hayvanlar" },
+  { de:"der Bär", tr:"ayı", emoji:"🐻", scene:"🐻🍯🌲", tip:"Bear → Bär, çok yakın!", cat:"hayvanlar" },
+  { de:"das Kaninchen", tr:"tavşan", emoji:"🐰", scene:"🐰🥕🌸", tip:"Tavşan gibi hızlı öğren!", cat:"hayvanlar" },
+  // Yiyecek & İçecek
+  { de:"der Apfel", tr:"elma", emoji:"🍎", scene:"🍎🌿🐛", tip:"Apple → Apfel!", cat:"yiyecek" },
+  { de:"das Brot", tr:"ekmek", emoji:"🍞", scene:"🍞🧀🥗", tip:"Brot = Bread, 2 harf değişti!", cat:"yiyecek" },
+  { de:"die Milch", tr:"süt", emoji:"🥛", scene:"🥛🐄🌾", tip:"Milk → Milch, ch eklendi!", cat:"yiyecek" },
+  { de:"das Wasser", tr:"su", emoji:"💧", scene:"💧🌊🐟", tip:"Wasser = Water, akraba!", cat:"yiyecek" },
+  { de:"der Käse", tr:"peynir", emoji:"🧀", scene:"🧀🍷🥖", tip:"Käse'yi 'keze' gibi söyle!", cat:"yiyecek" },
+  { de:"das Ei", tr:"yumurta", emoji:"🥚", scene:"🥚🍳🐔", tip:"Ei = 'ay' diye okunur!", cat:"yiyecek" },
+  { de:"die Suppe", tr:"çorba", emoji:"🍲", scene:"🍲🥄🌿", tip:"Suppe'yi 'zupe' gibi söyle!", cat:"yiyecek" },
+  { de:"der Kuchen", tr:"kek/pasta", emoji:"🎂", scene:"🎂🕯️🎉", tip:"Kuchen'i 'kuxen' oku!", cat:"yiyecek" },
+  { de:"der Saft", tr:"meyve suyu", emoji:"🧃", scene:"🧃🍊🌞", tip:"Saft = taze sıkılmış!", cat:"yiyecek" },
+  { de:"der Kaffee", tr:"kahve", emoji:"☕", scene:"☕📰🌅", tip:"Kaffee = Coffee, aynı kök!", cat:"yiyecek" },
+  { de:"der Tee", tr:"çay", emoji:"🍵", scene:"🍵🫖🌿", tip:"Tea → Tee, tek harf fark!", cat:"yiyecek" },
+  { de:"das Fleisch", tr:"et", emoji:"🥩", scene:"🥩🔪🍽️", tip:"Fleisch'ı 'flayş' oku!", cat:"yiyecek" },
+  // Ev & Eşyalar
+  { de:"das Haus", tr:"ev", emoji:"🏠", scene:"🏠🌳🌸", tip:"Haus = House — ikiz!", cat:"ev" },
+  { de:"das Buch", tr:"kitap", emoji:"📚", scene:"📚☕🕯️", tip:"Buch = Book — neredeyse aynı!", cat:"ev" },
+  { de:"der Tisch", tr:"masa", emoji:"🪑", scene:"🪑☕📰", tip:"Tisch üzerinde çay var!", cat:"ev" },
+  { de:"der Stuhl", tr:"sandalye", emoji:"🪑", scene:"🪑📖🌅", tip:"Stuhl'ü 'ştuul' oku!", cat:"ev" },
+  { de:"das Fenster", tr:"pencere", emoji:"🪟", scene:"🪟🌦️🌃", tip:"Fenster'den dışarı bak!", cat:"ev" },
+  { de:"die Tür", tr:"kapı", emoji:"🚪", scene:"🚪🔑🏠", tip:"Tür'ü 'tür' gibi söyle!", cat:"ev" },
+  { de:"das Bett", tr:"yatak", emoji:"🛏️", scene:"🛏️😴🌙", tip:"Bett = Bed, tek harf fark!", cat:"ev" },
+  { de:"die Küche", tr:"mutfak", emoji:"🍳", scene:"🍳🥘👨‍🍳", tip:"Küche'yi 'küşe' gibi oku!", cat:"ev" },
+  { de:"das Bad", tr:"banyo", emoji:"🛁", scene:"🛁🧼🪥", tip:"Bad = Bath, akraba kelime!", cat:"ev" },
+  { de:"der Schlüssel", tr:"anahtar", emoji:"🔑", scene:"🔑🚪🏠", tip:"Schlüssel'ı 'şlüsel' oku!", cat:"ev" },
+  { de:"die Lampe", tr:"lamba", emoji:"💡", scene:"💡📚🌙", tip:"Lampe = Lamp, aynı kök!", cat:"ev" },
+  // Aile & İnsanlar
+  { de:"der Vater", tr:"baba", emoji:"👨", scene:"👨🎣⚽", tip:"Father → Vater, çok yakın!", cat:"aile" },
+  { de:"die Mutter", tr:"anne", emoji:"👩", scene:"👩🍳❤️", tip:"Mother → Mutter, neredeyse aynı!", cat:"aile" },
+  { de:"das Kind", tr:"çocuk", emoji:"👦", scene:"👦🧸🎈", tip:"Kind = sevimli, tatlı!", cat:"aile" },
+  { de:"der Bruder", tr:"erkek kardeş", emoji:"👦", scene:"👦⚽🎮", tip:"Brother → Bruder!", cat:"aile" },
+  { de:"die Schwester", tr:"kız kardeş", emoji:"👧", scene:"👧🎀📚", tip:"Sister → Schwester!", cat:"aile" },
+  { de:"der Freund", tr:"arkadaş/erkek dost", emoji:"🤝", scene:"🤝🎮🍕", tip:"Friend → Freund!", cat:"aile" },
+  { de:"die Frau", tr:"kadın/eş", emoji:"👩", scene:"👩💼🌸", tip:"Frau = 'Bayan' anlamı da var!", cat:"aile" },
+  { de:"der Mann", tr:"adam/koca", emoji:"👨", scene:"👨💼🎩", tip:"Mann = Man, aynı kök!", cat:"aile" },
+  { de:"der Opa", tr:"büyükbaba", emoji:"👴", scene:"👴📰☕", tip:"Opa = Grandpa gibi!", cat:"aile" },
+  { de:"die Oma", tr:"büyükanne", emoji:"👵", scene:"👵🧶🍪", tip:"Oma = Grandma gibi!", cat:"aile" },
+  // Doğa
+  { de:"die Sonne", tr:"güneş", emoji:"☀️", scene:"☀️🌻🌈", tip:"Sonne = sonnenschein!", cat:"dogа" },
+  { de:"der Baum", tr:"ağaç", emoji:"🌳", scene:"🌳🐿️🍂", tip:"Baum = Boom gibi büyür!", cat:"dogа" },
+  { de:"die Blume", tr:"çiçek", emoji:"🌸", scene:"🌸🦋🌿", tip:"Blume → Bloom (açmak)!", cat:"dogа" },
+  { de:"der Wald", tr:"orman", emoji:"🌲", scene:"🌲🦌🍄", tip:"Wald'ı 'valt' oku!", cat:"dogа" },
+  { de:"das Meer", tr:"deniz", emoji:"🌊", scene:"🌊🐚⛵", tip:"Meer = derin, engin!", cat:"dogа" },
+  { de:"der Berg", tr:"dağ", emoji:"⛰️", scene:"⛰️🧗🌨️", tip:"Berg = Iceberg'in 'berg'i!", cat:"dogа" },
+  { de:"der Fluss", tr:"nehir", emoji:"🏞️", scene:"🏞️🐟🛶", tip:"Fluss'ü 'flus' oku!", cat:"dogа" },
+  { de:"der Regen", tr:"yağmur", emoji:"🌧️", scene:"🌧️☔🌈", tip:"Regen'i 'regen' oku!", cat:"dogа" },
+  { de:"der Schnee", tr:"kar", emoji:"❄️", scene:"❄️⛷️☃️", tip:"Schnee'yi 'şnee' oku!", cat:"dogа" },
+  // Şehir & Ulaşım
+  { de:"die Stadt", tr:"şehir", emoji:"🌆", scene:"🌆🚇🌃", tip:"Stadt = State'in kökü!", cat:"sehir" },
+  { de:"das Auto", tr:"araba", emoji:"🚗", scene:"🚗💨🛣️", tip:"Auto — uluslararası kelime!", cat:"sehir" },
+  { de:"die Schule", tr:"okul", emoji:"🏫", scene:"🏫📐✏️", tip:"School → Schule!", cat:"sehir" },
+  { de:"der Bahnhof", tr:"tren istasyonu", emoji:"🚉", scene:"🚉🚂🧳", tip:"Bahn=yol, Hof=avlu!", cat:"sehir" },
+  { de:"das Krankenhaus", tr:"hastane", emoji:"🏥", scene:"🏥💊👨‍⚕️", tip:"Krank=hasta, Haus=ev!", cat:"sehir" },
+  { de:"die Straße", tr:"sokak/cadde", emoji:"🛣️", scene:"🛣️🚶🏙️", tip:"Straße'yi 'ştrasse' oku!", cat:"sehir" },
+  { de:"der Supermarkt", tr:"süpermarket", emoji:"🛒", scene:"🛒🥦🧺", tip:"Supermarkt = Supermarket!", cat:"sehir" },
+  { de:"das Kino", tr:"sinema", emoji:"🎬", scene:"🎬🍿🎭", tip:"Kino = Cinema, kısa hali!", cat:"sehir" },
+  // Okul & İş
+  { de:"der Lehrer", tr:"öğretmen", emoji:"👨‍🏫", scene:"👨‍🏫📋✏️", tip:"Lehren = öğretmek!", cat:"okul" },
+  { de:"der Stift", tr:"kalem", emoji:"✏️", scene:"✏️📝📚", tip:"Stift'i 'ştift' oku!", cat:"okul" },
+  { de:"das Heft", tr:"defter", emoji:"📓", scene:"📓✏️🎒", tip:"Heft'i 'heft' oku!", cat:"okul" },
+  { de:"die Arbeit", tr:"iş", emoji:"💼", scene:"💼🏢⏰", tip:"Arbeit = work/labor!", cat:"okul" },
+  { de:"der Computer", tr:"bilgisayar", emoji:"💻", scene:"💻📊🖱️", tip:"Computer = Computer!", cat:"okul" },
+  // Vücut & Sağlık
+  { de:"der Kopf", tr:"baş/kafa", emoji:"🗣️", scene:"🗣️💭🎓", tip:"Kopf'u 'kopf' oku!", cat:"vucüt" },
+  { de:"die Hand", tr:"el", emoji:"🤚", scene:"🤚🖊️🤝", tip:"Hand = Hand, aynı!", cat:"vucüt" },
+  { de:"das Auge", tr:"göz", emoji:"👁️", scene:"👁️🔍🌟", tip:"Auge'yi 'avge' oku!", cat:"vucüt" },
+  { de:"der Mund", tr:"ağız", emoji:"👄", scene:"👄🎤🍎", tip:"Mund'u 'mund' oku!", cat:"vucüt" },
+  { de:"das Herz", tr:"kalp", emoji:"❤️", scene:"❤️💓🌹", tip:"Herz'i 'herts' oku!", cat:"vucüt" },
+  // Renkler & Sayılar
+  { de:"rot", tr:"kırmızı", emoji:"🔴", scene:"🔴🌹❤️", tip:"Rot = Red, akraba!", cat:"renkler" },
+  { de:"blau", tr:"mavi", emoji:"🔵", scene:"🔵🌊☀️", tip:"Blau = Blue, çok yakın!", cat:"renkler" },
+  { de:"grün", tr:"yeşil", emoji:"🟢", scene:"🟢🌿🍀", tip:"Grün = Green, akraba!", cat:"renkler" },
+  { de:"gelb", tr:"sarı", emoji:"🟡", scene:"🟡🌻☀️", tip:"Gelb'i 'gelb' oku!", cat:"renkler" },
+  { de:"schwarz", tr:"siyah", emoji:"⚫", scene:"⚫🌑🖤", tip:"Schwarz'ı 'şvarts' oku!", cat:"renkler" },
+  { de:"weiß", tr:"beyaz", emoji:"⚪", scene:"⚪❄️🕊️", tip:"Weiß'ı 'vays' oku!", cat:"renkler" },
+  { de:"eins", tr:"bir (1)", emoji:"1️⃣", scene:"1️⃣☝️🥇", tip:"Eins'ı 'ayns' oku!", cat:"renkler" },
+  { de:"zwei", tr:"iki (2)", emoji:"2️⃣", scene:"2️⃣✌️👫", tip:"Zwei'ı 'tsvay' oku!", cat:"renkler" },
+  { de:"drei", tr:"üç (3)", emoji:"3️⃣", scene:"3️⃣🔱🎯", tip:"Drei'ı 'dray' oku!", cat:"renkler" },
+  // Temel Fiiller
+  { de:"gehen", tr:"gitmek", emoji:"🚶", scene:"🚶🛣️🎯", tip:"Gehen'i 'geen' oku!", cat:"fiiller" },
+  { de:"essen", tr:"yemek", emoji:"🍽️", scene:"🍽️😋🍴", tip:"Essen'i 'essen' oku!", cat:"fiiller" },
+  { de:"trinken", tr:"içmek", emoji:"🥤", scene:"🥤😄💧", tip:"Drink → Trinken!", cat:"fiiller" },
+  { de:"schlafen", tr:"uyumak", emoji:"😴", scene:"😴🛏️🌙", tip:"Schlafen'i 'şlafen' oku!", cat:"fiiller" },
+  { de:"lernen", tr:"öğrenmek", emoji:"📖", scene:"📖🧠✨", tip:"Lernen = sen şu an yapıyorsun!", cat:"fiiller" },
+  { de:"sprechen", tr:"konuşmak", emoji:"🗣️", scene:"🗣️💬🤝", tip:"Sprechen'i 'şpreşen' oku!", cat:"fiiller" },
+  { de:"kaufen", tr:"satın almak", emoji:"🛍️", scene:"🛍️💳🏪", tip:"Kaufen'i 'kaufen' oku!", cat:"fiiller" },
+  { de:"kommen", tr:"gelmek", emoji:"🚶‍♂️", scene:"🚶‍♂️🏠❤️", tip:"Come → Kommen, akraba!", cat:"fiiller" },
+];
+
+// ── HELPERS ───────────────────────────────────────────────────────────────────
+function shuffle(arr) { return [...arr].sort(() => Math.random() - 0.5); }
+
+function speak(text) {
+  if (!window.speechSynthesis) return;
+  window.speechSynthesis.cancel();
+  const u = new SpeechSynthesisUtterance(text);
+  u.lang = "de-DE"; u.rate = 0.82; u.pitch = 1.05;
+  const v = window.speechSynthesis.getVoices().find(v => v.lang.startsWith("de"));
+  if (v) u.voice = v;
+  window.speechSynthesis.speak(u);
+}
+
+function saveData(key, val) { try { localStorage.setItem("dl_"+key, JSON.stringify(val)); } catch(e){} }
+function loadData(key, def) { try { const v = localStorage.getItem("dl_"+key); return v ? JSON.parse(v) : def; } catch(e){ return def; } }
+
+function getLevelInfo(xp) {
+  const levels = [
+    { name:"Anfänger", icon:"🌱", min:0, max:100, color:"#22c55e" },
+    { name:"Lerner", icon:"📖", min:100, max:300, color:"#3b82f6" },
+    { name:"Schüler", icon:"✏️", min:300, max:600, color:"#8b5cf6" },
+    { name:"Kenner", icon:"🎓", min:600, max:1000, color:"#f59e0b" },
+    { name:"Meister", icon:"🏆", min:1000, max:99999, color:"#ef4444" },
+  ];
+  return levels.find(l => xp >= l.min && xp < l.max) || levels[levels.length-1];
+}
+
+// ── ŞEMS SVG MASKOT ──────────────────────────────────────────────────────────
+function Sems({ mood = "normal", size = 80, animate = false }) {
+  // mood: "happy" | "sad" | "normal" | "think"
+  const eyeY = mood === "happy" ? 38 : mood === "sad" ? 42 : 40;
+  const eyeH = mood === "happy" ? 6 : mood === "sad" ? 9 : 8;
+  const eyeRY = mood === "happy" ? 3 : 5;
+  const mouthD = mood === "happy"
+    ? "M 38 58 Q 50 66 62 58"
+    : mood === "sad"
+    ? "M 38 63 Q 50 55 62 63"
+    : "M 40 60 Q 50 63 60 60";
+  const bodyAnim = animate ? (mood === "happy" ? "bounce 0.6s ease" : mood === "sad" ? "shake 0.5s ease" : "float 3s ease-in-out infinite") : "float 3s ease-in-out infinite";
+  const leftEarTip = mood === "happy" ? "20 12" : mood === "sad" ? "22 16" : "20 14";
+  const rightEarTip = mood === "happy" ? "80 12" : mood === "sad" ? "78 16" : "80 14";
+  // Brow
+  const lBrow = mood === "sad" ? "M 32 30 Q 40 26 44 30" : mood === "happy" ? "M 32 28 Q 40 32 44 28" : "M 33 29 Q 40 27 44 29";
+  const rBrow = mood === "sad" ? "M 56 30 Q 60 26 68 30" : mood === "happy" ? "M 56 28 Q 60 32 68 28" : "M 56 29 Q 60 27 67 29";
+
+  return (
+    <svg width={size} height={size} viewBox="0 0 100 110" style={{display:"block", filter:"drop-shadow(0 4px 12px rgba(0,0,0,0.5))", animation: bodyAnim}}>
+      {/* Body */}
+      <ellipse cx="50" cy="88" rx="22" ry="18" fill="#1a1a1a"/>
+      {/* Tail */}
+      <path d="M 28 96 Q 10 90 12 75 Q 14 65 22 72" stroke="#2a2a2a" strokeWidth="6" fill="none" strokeLinecap="round"/>
+      {/* Head */}
+      <ellipse cx="50" cy="52" rx="30" ry="28" fill="#1a1a1a"/>
+      {/* Ears */}
+      <polygon points={`22,30 10,8 ${leftEarTip} 34,22`} fill="#1a1a1a"/>
+      <polygon points={`78,30 90,8 ${rightEarTip} 66,22`} fill="#1a1a1a"/>
+      {/* Inner ears */}
+      <polygon points={`24,28 15,12 ${leftEarTip} 32,24`} fill="#3d1515" opacity="0.7"/>
+      <polygon points={`76,28 85,12 ${rightEarTip} 68,24`} fill="#3d1515" opacity="0.7"/>
+      {/* Chest fluff */}
+      <ellipse cx="50" cy="74" rx="12" ry="8" fill="#2a2a2a"/>
+      {/* Eyes - big yellow-green like Şems */}
+      <ellipse cx="38" cy={eyeY} rx="9" ry={eyeH} fill="#c8d400"/>
+      <ellipse cx="62" cy={eyeY} rx="9" ry={eyeH} fill="#c8d400"/>
+      {/* Iris */}
+      <ellipse cx="38" cy={eyeY} rx="4.5" ry={eyeH*0.85} fill="#5a8a00"/>
+      <ellipse cx="62" cy={eyeY} rx="4.5" ry={eyeH*0.85} fill="#5a8a00"/>
+      {/* Pupils */}
+      <ellipse cx="38" cy={eyeY} rx={mood==="happy"?"2":"2.5"} ry={eyeH*0.7} fill="#0a0a0a"/>
+      <ellipse cx="62" cy={eyeY} rx={mood==="happy"?"2":"2.5"} ry={eyeH*0.7} fill="#0a0a0a"/>
+      {/* Eye shine */}
+      <circle cx="40.5" cy={eyeY-2} r="2" fill="white" opacity="0.9"/>
+      <circle cx="64.5" cy={eyeY-2} r="2" fill="white" opacity="0.9"/>
+      {/* Eyebrows */}
+      <path d={lBrow} stroke="#333" strokeWidth="2" fill="none" strokeLinecap="round"/>
+      <path d={rBrow} stroke="#333" strokeWidth="2" fill="none" strokeLinecap="round"/>
+      {/* Nose */}
+      <ellipse cx="50" cy="52" rx="3.5" ry="2.5" fill="#2d2d2d"/>
+      <ellipse cx="50" cy="51.5" rx="2" ry="1.5" fill="#4a2020" opacity="0.6"/>
+      {/* Mouth */}
+      <path d={mouthD} stroke="#555" strokeWidth="1.8" fill="none" strokeLinecap="round"/>
+      <line x1="50" y1="54" x2="50" y2="58" stroke="#555" strokeWidth="1.5"/>
+      {/* Whiskers */}
+      <line x1="20" y1="50" x2="42" y2="53" stroke="#aaa" strokeWidth="0.8" opacity="0.7"/>
+      <line x1="18" y1="54" x2="42" y2="55" stroke="#aaa" strokeWidth="0.8" opacity="0.7"/>
+      <line x1="20" y1="58" x2="42" y2="57" stroke="#aaa" strokeWidth="0.8" opacity="0.7"/>
+      <line x1="80" y1="50" x2="58" y2="53" stroke="#aaa" strokeWidth="0.8" opacity="0.7"/>
+      <line x1="82" y1="54" x2="58" y2="55" stroke="#aaa" strokeWidth="0.8" opacity="0.7"/>
+      <line x1="80" y1="58" x2="58" y2="57" stroke="#aaa" strokeWidth="0.8" opacity="0.7"/>
+      {/* Speech bubble for moods */}
+      {mood === "happy" && <text x="72" y="20" fontSize="18" style={{animation:"popIn 0.3s"}}>✨</text>}
+      {mood === "sad" && <text x="72" y="20" fontSize="16" style={{animation:"popIn 0.3s"}}>😿</text>}
+      {mood === "think" && <text x="72" y="15" fontSize="14">💭</text>}
+    </svg>
+  );
+}
+
+// ── CONFETTI ──────────────────────────────────────────────────────────────────
+function Confetti() {
+  const pieces = useMemo(() => Array.from({length:20},(_,i)=>({
+    x: 20+Math.random()*60, color:["#fbbf24","#a78bfa","#34d399","#f87171","#60a5fa"][i%5],
+    tx: (Math.random()-0.5)*200+"px", ty: -(80+Math.random()*120)+"px",
+    delay: Math.random()*0.4+"s", size: 6+Math.random()*8,
+  })),[]);
+  return (
+    <div style={{position:"fixed",inset:0,pointerEvents:"none",zIndex:9999}}>
+      {pieces.map((p,i)=>(
+        <div key={i} style={{
+          position:"absolute", left:`${p.x}%`, bottom:"10%",
+          width:p.size, height:p.size, borderRadius:"2px",
+          background:p.color,
+          "--tx":p.tx,"--ty":p.ty,
+          animation:`confetti 1.2s ${p.delay} ease-out forwards`,
+        }}/>
+      ))}
+    </div>
+  );
+}
+
+// ── PROGRESS BAR ─────────────────────────────────────────────────────────────
+function XPBar({ xp }) {
+  const lvl = getLevelInfo(xp);
+  const pct = Math.min(100, ((xp - lvl.min) / (lvl.max - lvl.min)) * 100);
+  return (
+    <div style={{width:"100%"}}>
+      <div style={{display:"flex",justifyContent:"space-between",alignItems:"center",marginBottom:4}}>
+        <span style={{fontSize:12,color:lvl.color,fontWeight:800,fontFamily:"'Fredoka One',cursive"}}>
+          {lvl.icon} {lvl.name}
+        </span>
+        <span style={{fontSize:11,color:"rgba(255,255,255,0.4)",fontFamily:"monospace"}}>{xp} XP</span>
+      </div>
+      <div style={{height:6,borderRadius:99,background:"rgba(255,255,255,0.08)",overflow:"hidden"}}>
+        <div style={{width:`${pct}%`,height:"100%",borderRadius:99,background:`linear-gradient(90deg,${lvl.color},${lvl.color}88)`,transition:"width 0.8s cubic-bezier(.4,2,.6,1)"}}/>
+      </div>
+    </div>
+  );
+}
+
+// ── TYPING MODE ───────────────────────────────────────────────────────────────
+function TypingMode({ word, onAnswer, current, total }) {
+  const [input, setInput] = useState("");
+  const [result, setResult] = useState(null);
+  const [hint, setHint] = useState(0);
+  const inputRef = useRef();
+
+  useEffect(() => {
+    setInput(""); setResult(null); setHint(0);
+    setTimeout(() => { speak(word.de); inputRef.current?.focus(); }, 400);
+  }, [word]);
+
+  const normalize = s => s.toLowerCase().trim()
+    .replace(/ü/g,"ue").replace(/ö/g,"oe").replace(/ä/g,"ae").replace(/ß/g,"ss");
+
+  const check = () => {
+    if (!input.trim()) return;
+    const correct = normalize(input) === normalize(word.tr) || input.toLowerCase().trim() === word.tr.toLowerCase();
+    setResult(correct);
+    setTimeout(() => onAnswer(correct), 1000);
+  };
+
+  const hintText = word.tr.slice(0, hint+1) + "…";
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:16,width:"100%",maxWidth:360}}>
+      <div style={{width:"100%",display:"flex",alignItems:"center",gap:10}}>
+        <div style={{flex:1,height:6,borderRadius:99,background:"rgba(255,255,255,0.1)",overflow:"hidden"}}>
+          <div style={{width:`${(current/total)*100}%`,height:"100%",borderRadius:99,background:`linear-gradient(90deg,${word.color||"#6366f1"},#fff8)`,transition:"width 0.5s"}}/>
+        </div>
+        <span style={{fontSize:11,color:"rgba(255,255,255,0.4)",fontFamily:"monospace",minWidth:36}}>{current}/{total}</span>
+      </div>
+
+      <div style={{width:"100%",borderRadius:24,padding:24,background:`linear-gradient(135deg,${word.color||"#6366f1"}22,${word.color||"#6366f1"}44)`,border:`2px solid ${word.color||"#6366f1"}`,textAlign:"center",backdropFilter:"blur(20px)"}}>
+        <div style={{fontSize:42,marginBottom:6}}>{word.scene}</div>
+        <div style={{fontSize:26,fontWeight:900,color:"#fff",fontFamily:"'Fredoka One',cursive"}}>{word.de}</div>
+        <button onClick={()=>speak(word.de)} style={{marginTop:8,background:`${word.color||"#6366f1"}33`,border:`1px solid ${word.color||"#6366f1"}`,color:word.color||"#6366f1",borderRadius:50,padding:"4px 14px",fontSize:12,cursor:"pointer",fontWeight:700}}>🔊 Dinle</button>
+      </div>
+
+      <div style={{fontSize:12,color:"rgba(255,255,255,0.4)",letterSpacing:2,fontFamily:"monospace"}}>TÜRKÇE YAZI</div>
+
+      <div style={{width:"100%",position:"relative"}}>
+        <input ref={inputRef} value={input} onChange={e=>setInput(e.target.value)}
+          onKeyDown={e=>e.key==="Enter"&&check()}
+          placeholder="Türkçe yaz…"
+          style={{
+            width:"100%", padding:"16px 20px", borderRadius:16, fontSize:18,
+            border:`2px solid ${result===null?"rgba(255,255,255,0.15)":result?"#22c55e":"#ef4444"}`,
+            background: result===null?"rgba(255,255,255,0.06)":result?"rgba(34,197,94,0.15)":"rgba(239,68,68,0.15)",
+            color:"#fff", outline:"none",
+            animation: result===false ? "shake 0.4s" : "none",
+            transition:"border 0.2s, background 0.2s",
+          }}
+        />
+        {result !== null && (
+          <div style={{position:"absolute",right:16,top:"50%",transform:"translateY(-50%)",fontSize:22}}>
+            {result ? "✅" : "❌"}
+          </div>
+        )}
+      </div>
+
+      {result === false && (
+        <div style={{fontSize:14,color:"#f87171",fontFamily:"'Nunito',sans-serif",animation:"popIn 0.3s"}}>
+          Doğrusu: <strong style={{color:"#fff"}}>{word.tr}</strong>
+        </div>
+      )}
+
+      <div style={{display:"flex",gap:10,width:"100%"}}>
+        <button onClick={()=>setHint(h=>Math.min(h+1,word.tr.length-1))} style={{
+          flex:1,padding:"12px 0",borderRadius:14,border:"1.5px solid rgba(255,255,255,0.15)",
+          background:"rgba(255,255,255,0.05)",color:"rgba(255,255,255,0.6)",
+          fontWeight:700,fontSize:14,cursor:"pointer",
+        }}>
+          💡 İpucu {hint>0?`(${hintText})`:""}
+        </button>
+        <button onClick={check} style={{
+          flex:2,padding:"12px 0",borderRadius:14,border:"none",
+          background:`linear-gradient(135deg,${word.color||"#6366f1"},${word.color||"#6366f1"}bb)`,
+          color:"#fff",fontWeight:800,fontSize:15,cursor:"pointer",
+          boxShadow:`0 4px 20px ${word.color||"#6366f1"}44`,
+        }}>Kontrol Et ✓</button>
+      </div>
+    </div>
+  );
+}
+
+// ── QUIZ MODE ─────────────────────────────────────────────────────────────────
+function QuizMode({ word, onAnswer, current, total }) {
+  const [options, setOptions] = useState([]);
+  const [selected, setSelected] = useState(null);
+
+  useEffect(() => {
+    const wrong = shuffle(WORDS.filter(w=>w.de!==word.de)).slice(0,3);
+    setOptions(shuffle([word,...wrong]));
+    setSelected(null);
+    setTimeout(()=>speak(word.de),400);
+  },[word]);
+
+  const handleSelect = (opt) => {
+    if (selected) return;
+    setSelected(opt); speak(word.de);
+    setTimeout(()=>onAnswer(opt.de===word.de),900);
+  };
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:16,width:"100%",maxWidth:360}}>
+      <div style={{width:"100%",display:"flex",alignItems:"center",gap:10}}>
+        <div style={{flex:1,height:6,borderRadius:99,background:"rgba(255,255,255,0.1)",overflow:"hidden"}}>
+          <div style={{width:`${(current/total)*100}%`,height:"100%",borderRadius:99,background:`linear-gradient(90deg,${word.color||"#6366f1"},#fff8)`,transition:"width 0.5s"}}/>
+        </div>
+        <span style={{fontSize:11,color:"rgba(255,255,255,0.4)",fontFamily:"monospace",minWidth:36}}>{current}/{total}</span>
+      </div>
+      <div style={{width:"100%",borderRadius:24,padding:24,background:`linear-gradient(135deg,${word.color||"#6366f1"}22,${word.color||"#6366f1"}44)`,border:`2px solid ${word.color||"#6366f1"}`,textAlign:"center",backdropFilter:"blur(20px)"}}>
+        <div style={{fontSize:40,marginBottom:6}}>{word.scene}</div>
+        <div style={{fontSize:26,fontWeight:900,color:"#fff",fontFamily:"'Fredoka One',cursive"}}>{word.de}</div>
+        <button onClick={()=>speak(word.de)} style={{marginTop:8,background:`${word.color||"#6366f1"}33`,border:`1px solid ${word.color||"#6366f1"}`,color:word.color||"#6366f1",borderRadius:50,padding:"4px 14px",fontSize:12,cursor:"pointer",fontWeight:700}}>🔊 Dinle</button>
+      </div>
+      <div style={{fontSize:11,color:"rgba(255,255,255,0.4)",letterSpacing:2,fontFamily:"monospace"}}>TÜRKÇE KARŞILIĞI NEDİR?</div>
+      <div style={{display:"grid",gridTemplateColumns:"1fr 1fr",gap:10,width:"100%"}}>
+        {options.map((opt,i)=>{
+          const isC=opt.de===word.de, isSel=selected?.de===opt.de;
+          let bg="rgba(255,255,255,0.06)", border="1.5px solid rgba(255,255,255,0.1)", color="#fff";
+          if(selected){ if(isC){bg="rgba(34,197,94,0.2)";border="1.5px solid #22c55e";} if(isSel&&!isC){bg="rgba(239,68,68,0.2)";border="1.5px solid #ef4444";} }
+          return <button key={i} onClick={()=>handleSelect(opt)} style={{padding:"15px 10px",borderRadius:16,border,background:bg,color,fontWeight:700,fontSize:14,cursor:selected?"default":"pointer",transition:"all 0.25s",transform:selected&&isC?"scale(1.04)":"scale(1)",boxShadow:selected&&isC?"0 0 20px #22c55e44":"none"}}>{selected&&isC?"✓ ":selected&&isSel?"✗ ":""}{opt.tr}</button>;
+        })}
+      </div>
+    </div>
+  );
+}
+
+// ── FLASHCARD MODE ────────────────────────────────────────────────────────────
+function FlashCard({ word, onNext, current, total, stars, onStarChange }) {
+  const [flipped, setFlipped] = useState(false);
+  const [burst, setBurst] = useState(false);
+
+  useEffect(()=>{ setFlipped(false); setBurst(false); setTimeout(()=>speak(word.de),400); },[word]);
+
+  const handleResult = (correct) => {
+    setBurst(true);
+    onStarChange(word.de, correct ? Math.min(5,(stars[word.de]||0)+1) : Math.max(0,(stars[word.de]||0)-1));
+    setTimeout(()=>{ setBurst(false); setFlipped(false); onNext(correct); },600);
+  };
+
+  return (
+    <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:16,width:"100%",maxWidth:360}}>
+      <div style={{width:"100%",display:"flex",alignItems:"center",gap:10}}>
+        <div style={{flex:1,height:6,borderRadius:99,background:"rgba(255,255,255,0.1)",overflow:"hidden"}}>
+          <div style={{width:`${(current/total)*100}%`,height:"100%",borderRadius:99,background:`linear-gradient(90deg,${word.color||"#6366f1"},#fff8)`,transition:"width 0.5s"}}/>
+        </div>
+        <span style={{fontSize:11,color:"rgba(255,255,255,0.4)",fontFamily:"monospace",minWidth:36}}>{current}/{total}</span>
+      </div>
+      <div onClick={()=>{ if(!flipped){setFlipped(true);speak(word.de);} }} style={{width:"100%",minHeight:220,borderRadius:26,background:flipped?`linear-gradient(135deg,${word.color||"#6366f1"}33,${word.color||"#6366f1"}66)`:"rgba(255,255,255,0.06)",border:`2px solid ${flipped?word.color||"#6366f1":"rgba(255,255,255,0.1)"}`,backdropFilter:"blur(20px)",cursor:flipped?"default":"pointer",display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",gap:8,padding:24,transition:"all 0.4s cubic-bezier(.4,2,.6,1)",boxShadow:flipped?`0 12px 48px ${word.color||"#6366f1"}44`:"0 4px 24px rgba(0,0,0,0.3)",position:"relative",overflow:"hidden",transform:burst?"scale(0.97)":"scale(1)",userSelect:"none"}}>
+        <div style={{fontSize:40,letterSpacing:4}}>{word.scene}</div>
+        <div style={{fontSize:28,fontWeight:900,color:"#fff",fontFamily:"'Fredoka One',cursive",textAlign:"center"}}>{word.de}</div>
+        {flipped && <div style={{textAlign:"center",animation:"popIn 0.3s"}}><div style={{fontSize:20,fontWeight:700,color:word.color||"#6366f1"}}>= {word.tr}</div><div style={{marginTop:6,fontSize:12,color:"rgba(255,255,255,0.6)",background:"rgba(255,255,255,0.08)",borderRadius:10,padding:"5px 12px"}}>💡 {word.tip}</div></div>}
+        {!flipped && <div style={{fontSize:11,color:"rgba(255,255,255,0.3)",letterSpacing:2,fontFamily:"monospace"}}>ÇEVIRMEK İÇİN DOKUN</div>}
+      </div>
+      <button onClick={()=>speak(word.de)} style={{background:`${word.color||"#6366f1"}22`,border:`1.5px solid ${word.color||"#6366f1"}`,color:word.color||"#6366f1",borderRadius:50,padding:"7px 18px",fontSize:13,cursor:"pointer",fontWeight:700,display:"flex",alignItems:"center",gap:5}}>🔊 Telaffuz Et</button>
+      <div style={{textAlign:"center"}}>
+        <div style={{fontSize:11,color:"rgba(255,255,255,0.35)",marginBottom:6,letterSpacing:2,fontFamily:"monospace"}}>NE KADAR BİLİYORSUN?</div>
+        <div style={{display:"flex",gap:6,justifyContent:"center"}}>
+          {[1,2,3,4,5].map(i=><button key={i} onClick={e=>{e.stopPropagation();onStarChange(word.de,i);}} style={{fontSize:24,background:"none",border:"none",cursor:"pointer",filter:i<=(stars[word.de]||0)?"drop-shadow(0 0 8px #fbbf24)":"grayscale(1) opacity(0.3)",transform:i<=(stars[word.de]||0)?"scale(1.18)":"scale(1)",transition:"all 0.2s"}}>⭐</button>)}
+        </div>
+      </div>
+      {flipped && <div style={{display:"flex",gap:10,width:"100%",animation:"popIn 0.3s"}}>
+        <button onClick={()=>handleResult(false)} style={{flex:1,padding:"13px 0",borderRadius:14,border:"1.5px solid #ef4444",background:"rgba(239,68,68,0.12)",color:"#ef4444",fontWeight:800,fontSize:14,cursor:"pointer"}}>✗ Bilmedim</button>
+        <button onClick={()=>handleResult(true)} style={{flex:1,padding:"13px 0",borderRadius:14,border:"none",background:`linear-gradient(135deg,${word.color||"#6366f1"},${word.color||"#6366f1"}bb)`,color:"#fff",fontWeight:800,fontSize:14,cursor:"pointer",boxShadow:`0 4px 20px ${word.color||"#6366f1"}44`}}>✓ Bildim</button>
+      </div>}
+    </div>
+  );
+}
+
+// ── MAIN APP ──────────────────────────────────────────────────────────────────
+function App() {
+  const [screen, setScreen] = useState("home"); // home | play | result | stats
+  const [mode, setMode] = useState("quiz"); // quiz | flash | typing
+  const [selectedCats, setSelectedCats] = useState(Object.keys(CATEGORIES));
+  const [deck, setDeck] = useState([]);
+  const [current, setCurrent] = useState(0);
+  const [correct, setCorrect] = useState(0);
+  const [done, setDone] = useState(false);
+  const [semsMood, setSemsMood] = useState("normal");
+  const [showConfetti, setShowConfetti] = useState(false);
+  const [stars, setStars] = useState(() => loadData("stars", {}));
+  const [xp, setXp] = useState(() => loadData("xp", 0));
+  const [dailyDone, setDailyDone] = useState(() => loadData("dailyDone", 0));
+  const [dailyDate, setDailyDate] = useState(() => loadData("dailyDate", ""));
+  const [streak, setStreak] = useState(() => loadData("streak", 0));
+  const DAILY_GOAL = 10;
+
+  // Reset daily if new day
+  useEffect(() => {
+    const today = new Date().toDateString();
+    if (dailyDate !== today) {
+      setDailyDone(0); saveData("dailyDone",0);
+      setDailyDate(today); saveData("dailyDate",today);
+    }
+    window.speechSynthesis?.getVoices();
+  }, []);
+
+  const startGame = (m) => {
+    const pool = WORDS.filter(w => selectedCats.includes(w.cat));
+    if (pool.length < 4) { alert("En az 1 kategori seç!"); return; }
+    setDeck(shuffle(pool).slice(0,10));
+    setCurrent(0); setCorrect(0); setDone(false);
+    setSemsMood("normal"); setMode(m); setScreen("play");
+  };
+
+  const handleAnswer = useCallback((isCorrect) => {
+    const gainXp = isCorrect ? 10 : 2;
+    const newXp = xp + gainXp;
+    const oldLvl = getLevelInfo(xp).name;
+    const newLvl = getLevelInfo(newXp).name;
+    setXp(newXp); saveData("xp", newXp);
+
+    if (isCorrect) {
+      setSemsMood("happy");
+      setShowConfetti(true);
+      setTimeout(() => setShowConfetti(false), 1400);
+      const nd = dailyDone + 1;
+      setDailyDone(nd); saveData("dailyDone", nd);
+      if (nd >= DAILY_GOAL && dailyDone < DAILY_GOAL) {
+        const ns = streak + 1; setStreak(ns); saveData("streak", ns);
+      }
+    } else {
+      setSemsMood("sad");
+    }
+    setTimeout(() => setSemsMood("normal"), 900);
+
+    if (isCorrect !== undefined) setCorrect(c => c + (isCorrect?1:0));
+    if (current + 1 >= deck.length) { setDone(true); }
+    else setCurrent(c => c+1);
+  }, [current, deck.length, xp, dailyDone, streak]);
+
+  const handleStarChange = (word, val) => {
+    const ns = {...stars,[word]:val};
+    setStars(ns); saveData("stars",ns);
+  };
+
+  const wordColor = deck[current]?.color || "#6366f1";
+  const pct = Math.round((correct/(deck.length||1))*100);
+  const grade = pct>=90?{emoji:"🏆",label:"Mükemmel!",color:"#fbbf24"}:pct>=70?{emoji:"🌟",label:"Harika!",color:"#a78bfa"}:pct>=50?{emoji:"💪",label:"İyi İş!",color:"#34d399"}:{emoji:"📖",label:"Devam Et!",color:"#60a5fa"};
+
+  // ── HOME ──
+  if (screen === "home") return (
+    <div style={{minHeight:"100vh",minHeight:"100dvh",background:"radial-gradient(ellipse at 40% 0%, #1a0a2e 0%, #0a0a12 65%)",display:"flex",flexDirection:"column",alignItems:"center",padding:"20px 16px 32px",fontFamily:"'Nunito',sans-serif",overflowY:"auto"}}>
+      {showConfetti && <Confetti/>}
+
+      {/* Header */}
+      <div style={{textAlign:"center",marginBottom:16,animation:"popIn 0.5s"}}>
+        <Sems mood="normal" size={90}/>
+        <h1 style={{fontFamily:"'Fredoka One',cursive",fontSize:36,color:"#fff",marginTop:4,textShadow:"0 0 30px #a78bfa55"}}>Deutsch Lernen</h1>
+        <div style={{display:"inline-block",marginTop:4,background:"linear-gradient(90deg,#6366f1,#a78bfa,#ec4899,#6366f1)",backgroundSize:"200% 100%",WebkitBackgroundClip:"text",WebkitTextFillColor:"transparent",animation:"shimmer 3s linear infinite",fontSize:13,fontWeight:800,letterSpacing:3}}>
+          Şems ile Almanca Öğren
+        </div>
+      </div>
+
+      {/* XP & Level */}
+      <div style={{width:"100%",maxWidth:360,borderRadius:18,padding:"14px 18px",background:"rgba(255,255,255,0.05)",border:"1px solid rgba(255,255,255,0.08)",marginBottom:12,animation:"fadeSlide 0.4s 0.1s both"}}>
+        <XPBar xp={xp}/>
+        <div style={{display:"flex",gap:12,marginTop:10}}>
+          <div style={{flex:1,textAlign:"center",background:"rgba(255,255,255,0.04)",borderRadius:12,padding:"8px 4px"}}>
+            <div style={{fontSize:20}}>🔥</div>
+            <div style={{fontSize:15,fontWeight:800,color:"#fb923c"}}>{streak}</div>
+            <div style={{fontSize:10,color:"rgba(255,255,255,0.4)",letterSpacing:1}}>GÜN SERİSİ</div>
+          </div>
+          <div style={{flex:1,textAlign:"center",background:"rgba(255,255,255,0.04)",borderRadius:12,padding:"8px 4px"}}>
+            <div style={{fontSize:20}}>🎯</div>
+            <div style={{fontSize:15,fontWeight:800,color:"#22c55e"}}>{dailyDone}/{DAILY_GOAL}</div>
+            <div style={{fontSize:10,color:"rgba(255,255,255,0.4)",letterSpacing:1}}>GÜNLÜK HEDEF</div>
+          </div>
+          <div style={{flex:1,textAlign:"center",background:"rgba(255,255,255,0.04)",borderRadius:12,padding:"8px 4px"}}>
+            <div style={{fontSize:20}}>⭐</div>
+            <div style={{fontSize:15,fontWeight:800,color:"#fbbf24"}}>{Object.values(stars).reduce((a,b)=>a+b,0)}</div>
+            <div style={{fontSize:10,color:"rgba(255,255,255,0.4)",letterSpacing:1}}>TOPLAM YıLDIZ</div>
+          </div>
+        </div>
+        {/* Daily goal bar */}
+        <div style={{marginTop:10}}>
+          <div style={{height:5,borderRadius:99,background:"rgba(255,255,255,0.08)",overflow:"hidden"}}>
+            <div style={{width:`${Math.min(100,(dailyDone/DAILY_GOAL)*100)}%`,height:"100%",borderRadius:99,background:"linear-gradient(90deg,#22c55e,#86efac)",transition:"width 0.6s"}}/>
+          </div>
+        </div>
+      </div>
+
+      {/* Category filter */}
+      <div style={{width:"100%",maxWidth:360,marginBottom:12,animation:"fadeSlide 0.4s 0.2s both"}}>
+        <div style={{fontSize:11,color:"rgba(255,255,255,0.4)",letterSpacing:2,fontFamily:"monospace",marginBottom:8,textAlign:"center"}}>KATEGORİ SEÇ</div>
+        <div style={{display:"flex",flexWrap:"wrap",gap:6,justifyContent:"center"}}>
+          {Object.entries(CATEGORIES).map(([k,v])=>(
+            <button key={k} onClick={()=>setSelectedCats(s=>s.includes(k)?s.filter(x=>x!==k):[...s,k])} style={{
+              padding:"6px 12px",borderRadius:50,fontSize:12,fontWeight:700,cursor:"pointer",
+              border:`1.5px solid ${selectedCats.includes(k)?v.color:"rgba(255,255,255,0.1)"}`,
+              background:selectedCats.includes(k)?`${v.color}22`:"rgba(255,255,255,0.04)",
+              color:selectedCats.includes(k)?v.color:"rgba(255,255,255,0.4)",
+              transition:"all 0.2s",
+            }}>{v.label}</button>
+          ))}
+        </div>
+      </div>
+
+      {/* Mode buttons */}
+      <div style={{display:"flex",flexDirection:"column",gap:10,width:"100%",maxWidth:360,animation:"fadeSlide 0.4s 0.3s both"}}>
+        {[
+          {m:"quiz",icon:"❓",label:"Quiz Modu",sub:"4 şıklı çoktan seçmeli",color:"#6366f1"},
+          {m:"flash",icon:"🃏",label:"Flashcard Modu",sub:"Çevir, değerlendir, yıldızla",color:"#f59e0b"},
+          {m:"typing",icon:"⌨️",label:"Yazma Modu",sub:"Türkçe karşılığını yaz",color:"#ec4899"},
+        ].map(b=>(
+          <button key={b.m} onClick={()=>startGame(b.m)} style={{
+            width:"100%",padding:"16px 20px",borderRadius:18,
+            border:`1.5px solid ${b.color}44`,background:`${b.color}11`,
+            backdropFilter:"blur(12px)",color:"#fff",cursor:"pointer",
+            display:"flex",alignItems:"center",gap:14,textAlign:"left",
+            transition:"all 0.2s",
+          }}
+            onMouseOver={e=>{e.currentTarget.style.background=`${b.color}22`;e.currentTarget.style.borderColor=b.color;}}
+            onMouseOut={e=>{e.currentTarget.style.background=`${b.color}11`;e.currentTarget.style.borderColor=`${b.color}44`;}}
+          >
+            <span style={{fontSize:28}}>{b.icon}</span>
+            <div>
+              <div style={{fontWeight:800,fontSize:16,fontFamily:"'Fredoka One',cursive",color:b.color}}>{b.label}</div>
+              <div style={{fontSize:12,color:"rgba(255,255,255,0.45)",marginTop:1}}>{b.sub}</div>
+            </div>
+          </button>
+        ))}
+      </div>
+
+      <div style={{marginTop:12,fontSize:12,color:"rgba(255,255,255,0.2)",fontFamily:"monospace",textAlign:"center"}}>
+        {WORDS.filter(w=>selectedCats.includes(w.cat)).length} kelime seçili • 10 soru/tur
+      </div>
+    </div>
+  );
+
+  // ── PLAY ──
+  if (screen === "play" && !done) return (
+    <div style={{minHeight:"100vh",minHeight:"100dvh",background:`radial-gradient(ellipse at 40% 10%, ${wordColor}15 0%, #0a0a12 70%)`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"20px 16px",fontFamily:"'Nunito',sans-serif",transition:"background 0.7s"}}>
+      {showConfetti && <Confetti/>}
+
+      {/* Top bar */}
+      <div style={{display:"flex",alignItems:"center",justifyContent:"space-between",width:"100%",maxWidth:360,marginBottom:16}}>
+        <button onClick={()=>setScreen("home")} style={{background:"rgba(255,255,255,0.06)",border:"1px solid rgba(255,255,255,0.1)",color:"rgba(255,255,255,0.5)",borderRadius:10,padding:"6px 12px",cursor:"pointer",fontSize:12,fontWeight:700}}>← Menü</button>
+        <span style={{fontSize:12,fontWeight:800,letterSpacing:2,color:wordColor,fontFamily:"monospace"}}>
+          {mode==="quiz"?"❓ QUIZ":mode==="flash"?"🃏 FLASHCARD":"⌨️ YAZMA"}
+        </span>
+        {/* Şems mini */}
+        <div style={{width:44,height:44}}>
+          <Sems mood={semsMood} size={44} animate={semsMood!=="normal"}/>
+        </div>
+      </div>
+
+      {mode==="flash" && <FlashCard word={deck[current]} onNext={handleAnswer} current={current} total={deck.length} stars={stars} onStarChange={handleStarChange}/>}
+      {mode==="quiz" && <QuizMode word={deck[current]} onAnswer={handleAnswer} current={current} total={deck.length}/>}
+      {mode==="typing" && <TypingMode word={deck[current]} onAnswer={handleAnswer} current={current} total={deck.length}/>}
+    </div>
+  );
+
+  // ── RESULT ──
+  if (done || screen === "result") return (
+    <div style={{minHeight:"100vh",minHeight:"100dvh",background:`radial-gradient(ellipse at 50% 20%, ${grade.color}15 0%, #0a0a12 70%)`,display:"flex",flexDirection:"column",alignItems:"center",justifyContent:"center",padding:"24px 16px",fontFamily:"'Nunito',sans-serif"}}>
+      {showConfetti && <Confetti/>}
+      <div style={{display:"flex",flexDirection:"column",alignItems:"center",gap:20,animation:"popIn 0.5s",width:"100%",maxWidth:360}}>
+        <Sems mood={pct>=50?"happy":"sad"} size={100} animate={true}/>
+        <div style={{textAlign:"center"}}>
+          <h2 style={{fontSize:34,fontWeight:900,color:grade.color,fontFamily:"'Fredoka One',cursive"}}>{grade.label}</h2>
+          <p style={{color:"rgba(255,255,255,0.55)",fontSize:15,marginTop:4}}>
+            {correct} / {deck.length} doğru · %{pct} · +{correct*10+2} XP
+          </p>
+        </div>
+
+        <div style={{width:"100%",borderRadius:20,padding:16,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)"}}>
+          <XPBar xp={xp}/>
+        </div>
+
+        {Object.keys(stars).length>0 && (
+          <div style={{width:"100%",borderRadius:18,padding:14,background:"rgba(255,255,255,0.04)",border:"1px solid rgba(255,255,255,0.08)"}}>
+            <div style={{fontSize:11,color:"rgba(255,255,255,0.35)",letterSpacing:2,fontFamily:"monospace",marginBottom:8,textAlign:"center"}}>YILDIZ DURUMU</div>
+            <div style={{display:"flex",flexWrap:"wrap",gap:6,justifyContent:"center"}}>
+              {Object.entries(stars).filter(([,v])=>v>0).map(([w,c])=>(
+                <div key={w} style={{background:"rgba(255,255,255,0.06)",borderRadius:10,padding:"4px 10px",fontSize:12,color:"#fff",display:"flex",alignItems:"center",gap:4}}>
+                  <span>{w.split(" ").slice(1).join(" ")}</span>
+                  <span style={{color:"#fbbf24"}}>{"⭐".repeat(c)}</span>
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        <div style={{display:"flex",gap:10,width:"100%"}}>
+          <button onClick={()=>startGame(mode)} style={{flex:1,padding:"15px 0",borderRadius:16,border:"none",background:`linear-gradient(135deg,${grade.color},${grade.color}aa)`,color:"#000",fontWeight:800,fontSize:15,cursor:"pointer",fontFamily:"'Fredoka One',cursive",boxShadow:`0 4px 24px ${grade.color}44`}}>Tekrar Oyna</button>
+          <button onClick={()=>setScreen("home")} style={{flex:1,padding:"15px 0",borderRadius:16,border:"1.5px solid rgba(255,255,255,0.12)",background:"rgba(255,255,255,0.05)",color:"#fff",fontWeight:800,fontSize:15,cursor:"pointer",fontFamily:"'Fredoka One',cursive"}}>Ana Menü</button>
+        </div>
+      </div>
+    </div>
+  );
+}
+
+window.speechSynthesis?.addEventListener?.('voiceschanged',()=>{});
+ReactDOM.createRoot(document.getElementById('root')).render(<App/>);
+</script>
+</body>
+</html>
